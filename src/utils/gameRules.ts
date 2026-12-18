@@ -98,7 +98,7 @@ export const WORKER_SALARIES: Record<keyof GameWorkers, number> = {
   terraplanagem: 4_500_000,
   assentamento:  5_500_000,
   sinalizacao:   7_000_000,
-  explosivos:    12_000_000,
+  explosivos:    6_000_000,  // reduzido de 12M — era punitivo demais para obras de túnel
   manutencao:    4_000_000,
 };
 
@@ -107,7 +107,7 @@ export const WORKER_HIRE_COST: Record<keyof GameWorkers, number> = {
   terraplanagem: 4_500_000 * 3,
   assentamento:  5_500_000 * 3,
   sinalizacao:   7_000_000 * 3,
-  explosivos:    12_000_000 * 3,
+  explosivos:    6_000_000 * 3,
   manutencao:    4_000_000 * 3,
 };
 
@@ -116,7 +116,7 @@ export const WORKER_SEVERANCE: Record<keyof GameWorkers, number> = {
   terraplanagem: 4_500_000 * 2,
   assentamento:  5_500_000 * 2,
   sinalizacao:   7_000_000 * 2,
-  explosivos:    12_000_000 * 2,
+  explosivos:    6_000_000 * 2,
   manutencao:    4_000_000 * 2,
 };
 
@@ -332,10 +332,16 @@ export function getIntermodalGrants(cities: City[], edges: Edge[]): FundGrant[] 
     c.portType === 'fluvial' && ['MS', 'MT'].includes(c.state);
 
   const isInnerSpPrPort = (c: City) =>
-    c.portType === 'fluvial' && ['SP', 'PR', 'SC', 'RS'].includes(c.state);
+    c.portType === 'fluvial' && ['SP', 'PR'].includes(c.state);
+
+  const isSouthernFluvialPort = (c: City) =>
+    c.portType === 'fluvial' && ['SC', 'RS'].includes(c.state);
 
   const isCoastMaritimePort = (c: City) =>
     c.portType === 'maritime' && ['SP', 'RJ', 'ES', 'SC', 'PR', 'RS', 'BA', 'SE', 'AL', 'PE', 'PB', 'RN', 'CE', 'MA', 'PI'].includes(c.state);
+
+  const isSouthernMaritimePort = (c: City) =>
+    c.portType === 'maritime' && ['RS', 'SC'].includes(c.state);
 
   const grants: FundGrant[] = [
     {
@@ -355,8 +361,15 @@ export function getIntermodalGrants(cities: City[], edges: Edge[]): FundGrant[] 
     {
       id: 'hydro_tiete_parana',
       title: 'Conexão Hidro-Aliança Tietê e Paraná',
-      description: 'Conecte portos fluviais de SP ou PR (Pederneiras, Epitácio, Foz) a portos oceânicos ou capitais portuárias.',
+      description: 'Conecte portos fluviais de SP ou PR (Pederneiras, Epitácio, Foz do Iguaçu) a portos oceânicos costeiros.',
       value: 100000000000,
+      unlocked: false,
+    },
+    {
+      id: 'corridor_sul_laguna',
+      title: 'Corredor Laguna–Guaíba',
+      description: 'Conecte Porto Alegre ou outro porto fluvial do RS/SC ao porto marítimo de Rio Grande ou Itajaí, integrando a bacia do Guaíba ao litoral gaúcho.',
+      value: 70000000000,
       unlocked: false,
     },
     {
@@ -372,12 +385,13 @@ export function getIntermodalGrants(cities: City[], edges: Edge[]): FundGrant[] 
     const componentCities = getCitiesInComponent(compIds);
     if (componentCities.length < 2) return;
 
-    const hasFluvialAmazon = componentCities.some(isAmazonFluvialPort);
-    const hasFluvialAgro = componentCities.some(isAgroPantanalPort);
-    const hasFluvialInner = componentCities.some(isInnerSpPrPort);
-    const hasMaritimeCoast = componentCities.some(isCoastMaritimePort);
+    const hasFluvialAmazon   = componentCities.some(isAmazonFluvialPort);
+    const hasFluvialAgro     = componentCities.some(isAgroPantanalPort);
+    const hasFluvialInner    = componentCities.some(isInnerSpPrPort);
+    const hasFluvialSouth    = componentCities.some(isSouthernFluvialPort);
+    const hasMaritimeCoast   = componentCities.some(isCoastMaritimePort);
+    const hasMaritimeSouth   = componentCities.some(isSouthernMaritimePort);
 
-    // Specific sub-region triggers for more refined locks
     if (hasFluvialAmazon && hasMaritimeCoast) {
       const grant = grants.find(g => g.id === 'amazon_corridor');
       if (grant) grant.unlocked = true;
@@ -388,6 +402,10 @@ export function getIntermodalGrants(cities: City[], edges: Edge[]): FundGrant[] 
     }
     if (hasFluvialInner && hasMaritimeCoast) {
       const grant = grants.find(g => g.id === 'hydro_tiete_parana');
+      if (grant) grant.unlocked = true;
+    }
+    if (hasFluvialSouth && hasMaritimeSouth) {
+      const grant = grants.find(g => g.id === 'corridor_sul_laguna');
       if (grant) grant.unlocked = true;
     }
     if (hasMaritimeCoast && componentCities.some(c => c.portType === 'fluvial' && ['CE', 'PE', 'RN', 'MA', 'AL', 'SE', 'BA'].includes(c.state))) {
@@ -454,6 +472,14 @@ export function calculateRailwayDistancesFromYards(
   return { distances, nearestYardIds };
 }
 
+// Crisis cost cap: automatic event debits cannot exceed 25% of current balance per month
+export function cappedEventCost(cost: number, currentBalance: number): number {
+  return Math.min(cost, Math.max(0, currentBalance * 0.25));
+}
+
+export const BASE_RAIL_REVENUE_PER_KM = 100_000;  // era 80k; +25% para viabilizar retorno em menos de 49 anos
+export const BASE_BALSA_REVENUE_PER_KM = 64_000;  // era 40k; elevado para 80% do trilho
+
 export function getCityTypeRevenueMultiplier(type: City['type']): number {
   switch (type) {
     case 'mineracao':     return 1.4;
@@ -481,22 +507,22 @@ export const SEASONAL_EFFECTS: SeasonalEffect[] = [
     label: 'Chuvas Amazônicas',
     months: [0, 1, 2], // Jan–Mar
     states: ['AM', 'PA', 'RO', 'RR', 'AP', 'AC', 'TO'],
-    constructionSlowFactor: 1.35,
-    headline: '🌧️ Chuvas intensas na Amazônia: obras no Norte com ritmo reduzido em 35%',
+    constructionSlowFactor: 1.60,
+    headline: '🌧️ Chuvas intensas na Amazônia: obras no Norte com ritmo reduzido em 60%',
   },
   {
     id: 'seca_nordeste',
     label: 'Seca no Nordeste',
     months: [6, 7, 8], // Jul–Sep
-    revenueFactor: 0.88,
-    headline: '☀️ Seca histórica no Nordeste: demanda de transportes cai 12% no país',
+    revenueFactor: 0.78,
+    headline: '☀️ Seca histórica no Nordeste: demanda de transportes cai 22% no país',
   },
   {
     id: 'festas_dezembro',
     label: 'Temporada de Festas',
     months: [11], // December
-    revenueFactor: 1.20,
-    headline: '🎄 Temporada festiva: demanda de passageiros sobe 20% em todo o Brasil',
+    revenueFactor: 1.30,
+    headline: '🎄 Temporada festiva: demanda de passageiros sobe 30% em todo o Brasil',
   },
 ];
 
@@ -523,13 +549,13 @@ export function getMonthlyRevenue(
   upgradedHubs?: string[],
   silos?: string[]
 ): number {
-  const completedEdges = edges.filter(e => e.status !== 'building');
+  const completedEdges = edges.filter(e => e.status !== 'building' && e.type !== 'passenger');
   const balsaFrozen = balsaFrozenOverride || activeEffects.includes('SECA_TOCANTINS');
   const TRAIN_LEVEL_MULT: Record<1|2|3, number> = { 1: 1.0, 2: 1.25, 3: 1.60 };
   const demandMult = gameYear ? getDemandGrowthMultiplier(gameYear) : 1.0;
   const base = completedEdges.reduce((sum, e) => {
     if (e.type === 'balsa' && balsaFrozen) return sum;
-    const baseKm = Math.round(e.distance * (e.type === 'balsa' ? 40000 : 80000));
+    const baseKm = Math.round(e.distance * (e.type === 'balsa' ? BASE_BALSA_REVENUE_PER_KM : BASE_RAIL_REVENUE_PER_KM));
     const cityA = cities.find(c => c.id === e.from);
     const cityB = cities.find(c => c.id === e.to);
     const multA = cityA ? getCityTypeRevenueMultiplier(cityA.type) : 1.0;
@@ -552,7 +578,14 @@ export function getMonthlyRevenue(
     const siloA = silos ? silos.includes(e.from) : false;
     const siloB = silos ? silos.includes(e.to) : false;
     const siloBonus = (siloA || siloB) ? SILO_CONFIG.revenueMultiplier : 1.0;
-    return sum + Math.round(baseKm * avgMult * doubledMult * trainMult * passengerBonus * hubBonus * siloBonus * demandMult);
+    // Agro-port bonus: polo_agricola connecting to a port city gets +60% revenue
+    const isAgroPort =
+      (cityA?.type === 'polo_agricola' && cityB?.portType != null) ||
+      (cityB?.type === 'polo_agricola' && cityA?.portType != null);
+    const agroPortMult = isAgroPort ? 1.6 : 1.0;
+    // Distance bonus: longer routes carry more freight; capped at 2.0×
+    const distanceMult = Math.min(2.0, 1.0 + (e.distance / 2000));
+    return sum + Math.round(baseKm * avgMult * doubledMult * trainMult * passengerBonus * hubBonus * siloBonus * agroPortMult * distanceMult * demandMult);
   }, 0);
   // Maintenance penalty: gradual scale based on crew size vs network load
   const maintPenalty = completedEdges.length === 0 ? 1.0
@@ -601,7 +634,7 @@ export const YARD_CONFIGS: Record<1|2|3, {
   2: {
     name: 'Avançado',
     coverage: 900,
-    cost: 28_000_000_000,
+    cost: 18_000_000_000,
     months: 10,
     workers: { terraplanagem: 40, assentamento: 20 },
     resources: { aco: 400, brita: 600, cimento: 300, cobre: 50 },
@@ -609,7 +642,7 @@ export const YARD_CONFIGS: Record<1|2|3, {
   3: {
     name: 'Industrial',
     coverage: 1400,
-    cost: 50_000_000_000,
+    cost: 32_000_000_000,
     months: 16,
     workers: { terraplanagem: 80, assentamento: 40, sinalizacao: 20 },
     resources: { aco: 800, brita: 1200, cimento: 600, cobre: 100, madeira: 200 },
@@ -636,7 +669,7 @@ export const SILO_CONFIG = {
 
 // Hub (Terminal Central) config
 export const HUB_CONFIG = {
-  cost: 30_000_000_000,
+  cost: 18_000_000_000,
   months: 8,
   workers: { assentamento: 30, sinalizacao: 15 },
   resources: { aco: 500, cimento: 300, cobre: 80 } as Partial<GameResources>,
@@ -661,7 +694,7 @@ export function getEdgeMonthlyRevenue(
   if (edge.type === 'balsa' && balsaFrozen) return 0;
   const TRAIN_LEVEL_MULT: Record<1|2|3, number> = { 1: 1.0, 2: 1.25, 3: 1.60 };
   const demandMult = gameYear ? getDemandGrowthMultiplier(gameYear) : 1.0;
-  const baseKm = Math.round(edge.distance * (edge.type === 'balsa' ? 40000 : 80000));
+  const baseKm = Math.round(edge.distance * (edge.type === 'balsa' ? BASE_BALSA_REVENUE_PER_KM : BASE_RAIL_REVENUE_PER_KM));
   const cityA = cities.find(c => c.id === edge.from);
   const cityB = cities.find(c => c.id === edge.to);
   const multA = cityA ? getCityTypeRevenueMultiplier(cityA.type) : 1.0;
@@ -681,7 +714,12 @@ export function getEdgeMonthlyRevenue(
   const siloA = silos ? silos.includes(edge.from) : false;
   const siloB = silos ? silos.includes(edge.to) : false;
   const siloBonus = (siloA || siloB) ? SILO_CONFIG.revenueMultiplier : 1.0;
-  const base = Math.round(baseKm * avgMult * doubledMult * trainMult * passengerBonus * hubBonus * siloBonus * demandMult);
+  const isAgroPort =
+    (cityA?.type === 'polo_agricola' && cityB?.portType != null) ||
+    (cityB?.type === 'polo_agricola' && cityA?.portType != null);
+  const agroPortMult = isAgroPort ? 1.6 : 1.0;
+  const distanceMult = Math.min(2.0, 1.0 + (edge.distance / 2000));
+  const base = Math.round(baseKm * avgMult * doubledMult * trainMult * passengerBonus * hubBonus * siloBonus * agroPortMult * distanceMult * demandMult);
   const maintPenalty = workers.manutencao === 0 ? 0.85 : workers.manutencao < 20 ? 0.93 : workers.manutencao < 50 ? 0.97 : 1.0;
   const maintBonus = workers.manutencao >= 100
     ? Math.min(1.20, 1.0 + Math.floor((workers.manutencao - 100) / 50) * 0.05)
@@ -713,7 +751,7 @@ export function getPassengerMonthlyRevenue(
 ): number {
   const demandMult = getDemandGrowthMultiplier(gameYear);
   const eventMult = activeEffects.includes('PANDEMIA2') ? 0.80
-    : activeEffects.includes('GRIPE_AVIARIA_2') ? 0.95
+    : activeEffects.includes('GRIPE_AVIARIA_2') ? 0.88
     : activeEffects.includes('COPA_MUNDO_2035') ? 1.30
     : activeEffects.includes('OLIMPIADAS') ? 1.25
     : activeEffects.includes('VISITA_PAPA') ? 1.20
@@ -731,8 +769,8 @@ export function getPassengerMonthlyRevenue(
       const demandBase = (demandA + demandB) / 2;
       const fare = edge.fare ?? 150;
       const elasticity = Math.max(0.2, 1 - (fare - 120) / 400);
-      const capacityBase = Math.round((edge.distance / 100) * 300);
-      const capacity = Math.max(300, capacityBase + (edge.extraFleets ?? 0) * 150);
+      const capacityBase = Math.round((edge.distance / 100) * 75_000);
+      const capacity = Math.max(15_000, capacityBase + (edge.extraFleets ?? 0) * 37_500);
       const pax = Math.min(demandBase * elasticity, capacity);
       const satisfaction = edge.satisfaction ?? 100;
       const rev = Math.round(pax * fare * (satisfaction / 100) * demandMult * eventMult);

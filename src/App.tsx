@@ -29,6 +29,7 @@ import {
   getActiveSeasonalEffects,
   getDemandGrowthMultiplier,
   WORKER_SALARIES,
+  cappedEventCost,
   WORKER_HIRE_COST,
   WORKER_SEVERANCE,
   WORKER_NAMES,
@@ -92,6 +93,7 @@ export default function App() {
   const constructionQueueRef = React.useRef<ConstructionProject[]>([]);
   const infraQueueRef = React.useRef<InfraProject[]>([]);
   const activeEventsRef = React.useRef<GameEvent[]>([]);
+  const workersRef = React.useRef<GameWorkers>({ terraplanagem: 0, assentamento: 0, sinalizacao: 0, explosivos: 0, manutencao: 0 });
 
   // Game States
   const [edges, setEdges] = useState<Edge[]>([]);
@@ -266,6 +268,7 @@ export default function App() {
   useEffect(() => { constructionQueueRef.current = constructionQueue; }, [constructionQueue]);
   useEffect(() => { infraQueueRef.current = infraQueue; }, [infraQueue]);
   useEffect(() => { activeEventsRef.current = activeEvents; }, [activeEvents]);
+  useEffect(() => { workersRef.current = workers; }, [workers]);
   useEffect(() => { triggeredEventIdsRef.current = triggeredEventIds; }, [triggeredEventIds]);
   useEffect(() => { currentEventRef.current = currentEvent; }, [currentEvent]);
 
@@ -323,12 +326,13 @@ export default function App() {
     const completedCount = edges.filter(e => e.status === 'complete').length;
     if (completedCount === 0) return;
     const shown = shownCutscenesRef.current;
-    // First rail: fires as soon as ≥1 edge is complete (handles simultaneous completions)
-    if (completedCount >= 1 && !shown.includes('first_rail')) {
+    // First rail: fires only when the first RAIL edge completes (not balsa/passenger)
+    const firstRail = edges.find(e => e.type === 'rail' && e.status === 'complete');
+    if (firstRail && !shown.includes('first_rail')) {
       shownCutscenesRef.current = [...shown, 'first_rail'];
       setShownCutscenes(shownCutscenesRef.current);
       setTimeout(() => enqueueCutscene('first_rail'), 800);
-      return; // don't check half_network in same tick — let it fire on next change
+      return;
     }
     // First balsa (hidrovia): fires when first balsa edge completes
     const firstBalsa = edges.find(e => e.type === 'balsa' && e.status === 'complete');
@@ -396,13 +400,15 @@ export default function App() {
     if (lastPaidMonthRef.current !== monthKey) {
       lastPaidMonthRef.current = monthKey;
 
-      const monthlyPayroll = (workers.terraplanagem * WORKER_SALARIES.terraplanagem) +
-                             (workers.assentamento  * WORKER_SALARIES.assentamento)  +
-                             (workers.sinalizacao   * WORKER_SALARIES.sinalizacao)   +
-                             (workers.explosivos    * WORKER_SALARIES.explosivos)    +
-                             (workers.manutencao    * WORKER_SALARIES.manutencao);
+      const inflationMult = getYearInflationMultiplier(gameYear);
+      const curWorkers = workersRef.current;
+      const monthlyPayroll = ((curWorkers.terraplanagem * WORKER_SALARIES.terraplanagem) +
+                             (curWorkers.assentamento  * WORKER_SALARIES.assentamento)  +
+                             (curWorkers.sinalizacao   * WORKER_SALARIES.sinalizacao)   +
+                             (curWorkers.explosivos    * WORKER_SALARIES.explosivos)    +
+                             (curWorkers.manutencao    * WORKER_SALARIES.manutencao)) * inflationMult;
 
-      const totalWorkers = workers.terraplanagem + workers.assentamento + workers.sinalizacao + workers.explosivos + workers.manutencao;
+      const totalWorkers = curWorkers.terraplanagem + curWorkers.assentamento + curWorkers.sinalizacao + curWorkers.explosivos + curWorkers.manutencao;
       const curEvents = activeEventsRef.current;
       const payrollMultiplier = curEvents.reduce((acc, e) => acc * (e.payrollMultiplier ?? 1.0), 1.0);
       const adjustedPayroll = Math.round(monthlyPayroll * payrollMultiplier);
@@ -443,8 +449,8 @@ export default function App() {
         setTotalRevenue(prev => prev + monthlyRev);
       }
 
-      // Passenger revenue (separate from cargo)
-      const passengerRev = getPassengerMonthlyRevenue(edgesRef.current, CITIES, gameYear, activeEffects);
+      // Passenger revenue (separate from cargo; also blocked during cyber attack)
+      const passengerRev = cyberAttack ? 0 : getPassengerMonthlyRevenue(edgesRef.current, CITIES, gameYear, activeEffects);
       if (passengerRev > 0) {
         setTotalRevenue(prev => prev + passengerRev);
       }
@@ -564,7 +570,9 @@ export default function App() {
     }
 
     // 1. Durations Tick — pre-calculate from ref, then pure state update
-    const totalFines = activeEventsRef.current.reduce((acc, e) => acc + (e.costPerMonth && e.monthsLeft > 0 ? e.costPerMonth : 0), 0);
+    const rawFines = activeEventsRef.current.reduce((acc, e) => acc + (e.costPerMonth && e.monthsLeft > 0 ? e.costPerMonth : 0), 0);
+    // Cap automatic crisis debits at 25% of current balance to prevent bankruptcy spikes
+    const totalFines = cappedEventCost(rawFines, budgetState.currentBudget);
     const expiredEvents = activeEventsRef.current.filter(e => e.monthsLeft <= 1);
     setActiveEvents(prev => prev
       .map(e => ({ ...e, monthsLeft: e.monthsLeft - 1 }))
@@ -573,7 +581,8 @@ export default function App() {
     if (totalFines > 0) {
       setSpentOnResources(p => p + totalFines);
       const fmt = (v: number) => v >= 1e9 ? `R$ ${(v/1e9).toFixed(1)}B` : `R$ ${(v/1e6).toFixed(0)}M`;
-      showToast(`💸 Multas mensais de crises ativas: -${fmt(totalFines)}`, 'error');
+      const capMsg = totalFines < rawFines ? ` (limitado a 25% do caixa)` : '';
+      showToast(`💸 Multas mensais de crises ativas: -${fmt(totalFines)}${capMsg}`, 'error');
     }
     expiredEvents.forEach(e => {
       showToast(`✅ Crise encerrada: "${e.title}" — efeitos cessados.`, 'success');
@@ -711,7 +720,7 @@ export default function App() {
         }
       }
     }
-  }, [monthIdx, gameYear, workers]);
+  }, [monthIdx, gameYear]);
 
   // Toast notifier trigger
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
@@ -1011,14 +1020,8 @@ export default function App() {
 
   // Manual resource purchasing handler
   const handleBuyResource = (resKey: keyof GameResources, amount: number) => {
-    const buyActiveEffects = activeEvents.map(e => e.statusEffect);
-    const isHighInflation = buyActiveEffects.includes('INFLACAO_GLOBAL');
-    const isGeopoliticTension = buyActiveEffects.includes('TENSAO_GEOPOLITICA');
     let unitPrice = RESOURCE_BUY_PRICES[resKey];
-    if (resKey === 'aco' && isHighInflation) unitPrice *= 2.0;
-    if (resKey === 'cobre' && isHighInflation) unitPrice *= 2.0;
-    if (resKey === 'cobre' && isGeopoliticTension) unitPrice *= 1.8;
-    // Apply resource price multipliers from active events
+    // Apply resource price multipliers from all active events (single unified system)
     activeEvents.forEach(e => {
       if (e.resourceMultipliers && e.resourceMultipliers[resKey] !== undefined) {
         unitPrice = Math.round(unitPrice * e.resourceMultipliers[resKey]!);
@@ -1575,7 +1578,8 @@ export default function App() {
   };
 
   const handleSetPassengerFare = (edgeId: string, fare: number) => {
-    setEdges(prev => prev.map(e => e.id === edgeId ? { ...e, fare } : e));
+    const safeFare = Math.max(1, Math.round(fare));
+    setEdges(prev => prev.map(e => e.id === edgeId ? { ...e, fare: safeFare } : e));
   };
 
   const handleBuyExtraFleet = (edgeId: string) => {
@@ -1653,9 +1657,14 @@ export default function App() {
       }
 
       const refundRatio = isBuilding ? 0.5 : 1.0;
-      const baseCost = existingEdge.type === 'balsa'
-        ? Math.round(existingEdge.distance * 12000000)
-        : getTrackCostDetail(cityA, cityB, existingEdge.distance).totalCost;
+      // Use costPaid (inflation-adjusted) when available so the refund
+      // matches what the player actually spent. Fall back to base cost for
+      // edges from old saves that predate this field.
+      const baseCost = existingEdge.costPaid ?? (
+        existingEdge.type === 'balsa'
+          ? Math.round(existingEdge.distance * 12000000)
+          : getTrackCostDetail(cityA, cityB, existingEdge.distance).totalCost
+      );
       const refundedCost = Math.round(baseCost * refundRatio);
 
       const activeEffects = activeEvents.map(e => e.statusEffect);
@@ -1783,8 +1792,6 @@ export default function App() {
       return;
     }
     let buyCost = 0;
-    const isHighInflation = activeEffects.includes('INFLACAO_GLOBAL');
-    const isTensaoGeo = activeEffects.includes('TENSAO_GEOPOLITICA');
     const shortages: Partial<GameResources> = {};
     let hasShortage = false;
 
@@ -1795,9 +1802,11 @@ export default function App() {
         shortages[key] = short;
         hasShortage = true;
         let unitPrice = RESOURCE_BUY_PRICES[key];
-        if (key === 'aco' && isHighInflation) unitPrice *= 2.0;
-        if (key === 'cobre' && isHighInflation) unitPrice *= 2.0;
-        if (key === 'cobre' && isTensaoGeo) unitPrice *= 1.8;
+        activeEvents.forEach(e => {
+          if (e.resourceMultipliers && e.resourceMultipliers[key] !== undefined) {
+            unitPrice = Math.round(unitPrice * e.resourceMultipliers[key]!);
+          }
+        });
         buyCost += short * unitPrice;
       }
     });
@@ -1851,10 +1860,7 @@ export default function App() {
     });
 
     // Start construction — edge enters queue as 'building'
-    const cimentoShortage = activeEffectsList.includes('ESCASSEZ_CIMENTO');
     const rawMonths = getConstructionMonths(cityA, cityB, distanceVal, constructionType, workers);
-    const baseMths = cimentoShortage ? Math.ceil(rawMonths * 1.5) : rawMonths;
-    if (cimentoShortage) showToast('🏗️ Escassez de cimento: obra terá duração +50% mais longa!', 'info');
     const slowFactor = activeEvents.reduce((acc, e) => acc * (e.constructionSlowFactor ?? 1.0), 1.0);
     const simultaneousPenalty = getSimultaneousPenalty(constructionQueue.length + 1);
     if (constructionQueue.length >= 1) {
@@ -1870,7 +1876,7 @@ export default function App() {
     if (seasonalSlowFactor > 1.0 && (NORTE_STATES.includes(cityA.state) || NORTE_STATES.includes(cityB.state))) {
       showToast(`🌧️ Chuvas amazônicas: obra no Norte terá duração +${Math.round((seasonalSlowFactor - 1) * 100)}% mais longa`, 'info');
     }
-    const months = Math.ceil(baseMths * slowFactor * seasonalSlowFactor / simultaneousPenalty);
+    const months = Math.ceil(rawMonths * slowFactor * seasonalSlowFactor / simultaneousPenalty);
 
     // Allocate workers to the project — they stay dedicated until completion
     const allocated: GameWorkers = {
@@ -1920,6 +1926,7 @@ export default function App() {
       type: constructionType,
       resourcesConsumed: reqs,
       status: 'building',
+      costPaid: targetCost,
     };
     const nextEdges = [...edges, buildingEdge];
     setEdges(nextEdges);
@@ -2804,10 +2811,10 @@ export default function App() {
                       📉 Receita -{Math.round((1 - currentEvent.revenueMultiplier) * 100)}% durante a crise
                     </p>
                   )}
-                  {currentEvent.constructionSlowFactor !== undefined && currentEvent.constructionSlowFactor > 1 && (
-                    <p className="text-[10px] text-red-400 font-bold mt-1">
-                      🐢 Obras +{Math.round((currentEvent.constructionSlowFactor - 1) * 100)}% mais lentas
-                    </p>
+                  {currentEvent.constructionSlowFactor !== undefined && currentEvent.constructionSlowFactor !== 1 && (
+                    currentEvent.constructionSlowFactor > 1
+                      ? <p className="text-[10px] text-red-400 font-bold mt-1">🐢 Obras +{Math.round((currentEvent.constructionSlowFactor - 1) * 100)}% mais lentas</p>
+                      : <p className="text-[10px] text-emerald-400 font-bold mt-1">⚡ Obras {Math.round((1 - currentEvent.constructionSlowFactor) * 100)}% mais rápidas</p>
                   )}
                   {currentEvent.balsaFrozen && (
                     <p className="text-[10px] text-red-400 font-bold mt-1">

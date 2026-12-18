@@ -34,7 +34,7 @@ export const SCHEDULED_EVENTS: ScheduledEventDef[] = [
 
   // ── 2028 ──
   { id:'ev004', triggerYear:2028, triggerMonth:4, category:'POS', title:'Colheita Recorde no Agronegócio', description:'Safra histórica gera demanda por escoamento ferroviário e atrai investidores para o setor de logística.', immediateCash:5_000_000_000 },
-  { id:'ev005', triggerYear:2028, triggerMonth:8, category:'CRI', title:'Greve Geral Ferroviária 🚧', description:'Sindicatos paralisaram parcialmente as obras. Os trabalhadores exigem aumento salarial e melhores condições de campo. A RENIF paga multas mensais até a resolução.', gameEvent:{ type:'strike', statusEffect:'GREVE_GERAL', durationMonths:8, costPerMonth:1_500_000_000, costToResolve:12_000_000_000 } },
+  { id:'ev005', triggerYear:2028, triggerMonth:8, category:'CRI', title:'Greve Geral Ferroviária 🚧', description:'Sindicatos paralisaram parcialmente as obras. Os trabalhadores exigem aumento salarial e melhores condições de campo. A RENIF paga multas mensais até a resolução.', gameEvent:{ type:'strike', statusEffect:'GREVE_GERAL', durationMonths:8, costPerMonth:1_500_000_000, costToResolve:7_000_000_000 } },
   { id:'ev006', triggerYear:2028, triggerMonth:12, category:'NEU', title:'Festa do Peão de Barretos', description:'O maior rodeio do Brasil movimenta o interior paulista e impulsiona a demanda por transporte ferroviário regional.', gameEvent:{ type:'neutral', statusEffect:'FESTA_PEAO', durationMonths:1, revenueMultiplier:1.10 } },
 
   // ── 2029 ──
@@ -55,12 +55,12 @@ export const SCHEDULED_EVENTS: ScheduledEventDef[] = [
   // ── 2032 ──
   { id:'ev016', triggerYear:2032, triggerMonth:4, category:'CRI', title:'Auditoria da CGU 🔍', description:'A Controladoria-Geral da União abriu auditoria emergencial nos contratos da RENIF. Recursos são bloqueados mensalmente durante o processo.', gameEvent:{ type:'politics', statusEffect:'AUDITORIA_CGU', durationMonths:6, costPerMonth:5_000_000_000, costToResolve:17_000_000_000 } },
   { id:'ev017', triggerYear:2032, triggerMonth:8, category:'POS', title:'Inovação Tecnológica em Detonação', description:'Nova técnica de detonação controlada com drones reduz significativamente o consumo de explosivos em obras de túneis e cortes.', gameEvent:{ type:'positive', statusEffect:'INOV_EXPLOSIVOS', durationMonths:120, resourceMultipliers:{ explosivos:0.70 } } },
-  { id:'ev018', triggerYear:2032, triggerMonth:12, category:'CRI', title:'Super Inflação de Insumos 📈', description:'Escalada geopolítica travou cargueiros de minério: Aço e Cobre dobram de preço no mercado internacional.', gameEvent:{ type:'crisis', statusEffect:'INFLACAO_GLOBAL', durationMonths:10, costToResolve:12_000_000_000 } },
+  { id:'ev018', triggerYear:2032, triggerMonth:12, category:'CRI', title:'Super Inflação de Insumos 📈', description:'Escalada geopolítica travou cargueiros de minério: Aço e Cobre dobram de preço no mercado internacional.', gameEvent:{ type:'crisis', statusEffect:'INFLACAO_GLOBAL', durationMonths:10, costToResolve:12_000_000_000, resourceMultipliers:{ aco:2.0, cobre:2.0 } } },
 
   // ── 2033 ──
   { id:'ev019', triggerYear:2033, triggerMonth:4, category:'POS', title:'Recorde de Exportação Brasileiro', description:'Volume de exportações bate recorde histórico, gerando excedente de receita que é repassado parcialmente à RENIF.', immediateCash:15_000_000_000 },
   { id:'ev020', triggerYear:2033, triggerMonth:8, category:'CRI', title:'Acidente Grave em Frente de Obra ⚠️', description:'Uma explosão descontrolada em canteiro de túnel causou baixas na equipe. Especialistas em Explosivos foram afastados e a RENIF paga indenizações imediatas.', gameEvent:{ type:'accident', statusEffect:'ACIDENTE_OBRA', durationMonths:1, workerLoss:{ role:'explosivos', amount:80 } } },
-  { id:'ev021', triggerYear:2033, triggerMonth:12, category:'CRI', title:'Seca Severa no Tocantins 🏜️', description:'Nível histórico baixo do Rio Tocantins e afluentes paralisou totalmente o transporte hidroviário. Receita de balsas = R$0 por 8 meses.', gameEvent:{ type:'natural', statusEffect:'SECA_TOCANTINS', durationMonths:8, costToResolve:6_000_000_000 } },
+  { id:'ev021', triggerYear:2033, triggerMonth:12, category:'CRI', title:'Seca Severa no Tocantins 🏜️', description:'Nível histórico baixo do Rio Tocantins e afluentes paralisou totalmente o transporte hidroviário. Receita de balsas = R$0 por 8 meses.', gameEvent:{ type:'natural', statusEffect:'SECA_TOCANTINS', durationMonths:8, costToResolve:6_000_000_000, balsaFrozen:true } },
 
   // ── 2034 ──
   { id:'ev022', triggerYear:2034, triggerMonth:4, category:'CRI', title:'Multas e Emendas Legislativas 🏛️', description:'Bancadas bloquearam autorizações de novas construções ferroviárias. Nenhuma obra pode ser iniciada enquanto a crise perdurar.', gameEvent:{ type:'politics', statusEffect:'LOBBY_REGIONAL', durationMonths:8, costPerMonth:2_000_000_000, costToResolve:9_000_000_000, blockConstruction:true } },
@@ -84,7 +84,7 @@ export const SCHEDULED_EVENTS: ScheduledEventDef[] = [
 
   // ── 2038 ──
   { id:'ev034', triggerYear:2038, triggerMonth:4, category:'CRI', title:'Crise de Energia Elétrica ⚡', description:'Colapso no sistema elétrico nacional eleva o custo de produção siderúrgica, encarecendo o aço no mercado interno.', gameEvent:{ type:'crisis', statusEffect:'CRISE_ENERGIA', durationMonths:6, resourceMultipliers:{ aco:1.40 } } },
-  { id:'ev035', triggerYear:2038, triggerMonth:8, category:'CRI', title:'Pandemia de Gripe Aviária', description:'Surto limita a circulação de trabalhadores nas frentes de obra, reduzindo levemente a receita operacional por 6 meses.', gameEvent:{ type:'natural', statusEffect:'GRIPE_AVIARIA', durationMonths:6, revenueMultiplier:0.95 } },
+  { id:'ev035', triggerYear:2038, triggerMonth:8, category:'CRI', title:'Pandemia de Gripe Aviária', description:'Surto de gripe aviária limita circulação de trabalhadores e passageiros nas frentes de obra e estações, reduzindo receita operacional por 6 meses.', gameEvent:{ type:'natural', statusEffect:'GRIPE_AVIARIA', durationMonths:6, revenueMultiplier:0.85 } },
   { id:'ev036', triggerYear:2038, triggerMonth:12, category:'POS', title:'Acordo Mercosul–UE', description:'Novo tratado comercial reduz tarifas de importação de brita e cimento europeu, beneficiando as obras da RENIF por dois anos.', gameEvent:{ type:'positive', statusEffect:'MERCOSUL_UE', durationMonths:24, resourceMultipliers:{ brita:0.85, cimento:0.85 } } },
 
   // ── 2039 ──
@@ -128,7 +128,7 @@ export const SCHEDULED_EVENTS: ScheduledEventDef[] = [
   { id:'ev060', triggerYear:2046, triggerMonth:12, category:'NEU', title:'Visita do Papa ao Brasil ✝️', description:'Peregrinação nacional movimenta milhões de fiéis pelo país. Trens lotados nas rotas do interior elevam a receita temporariamente.', gameEvent:{ type:'neutral', statusEffect:'VISITA_PAPA', durationMonths:2, revenueMultiplier:1.20 } },
 
   // ── 2047 ──
-  { id:'ev061', triggerYear:2047, triggerMonth:4, category:'CRI', title:'Greve dos Auditores Fiscais', description:'Paralisação dos auditores do fisco suspende incentivos fiscais e gera multas mensais por não conformidade contratual.', gameEvent:{ type:'politics', statusEffect:'GREVE_AUDITORES', durationMonths:5, costPerMonth:2_000_000_000 } },
+  { id:'ev061', triggerYear:2047, triggerMonth:4, category:'CRI', title:'Greve dos Auditores Fiscais', description:'Paralisação dos auditores do fisco suspende incentivos fiscais e gera multas mensais por não conformidade contratual.', gameEvent:{ type:'politics', statusEffect:'GREVE_AUDITORES', durationMonths:5, costPerMonth:2_000_000_000, costToResolve:6_000_000_000 } },
   { id:'ev062', triggerYear:2047, triggerMonth:8, category:'POS', title:'Prêmio Internacional de Sustentabilidade', description:'A RENIF recebe premiação global pelo uso sustentável de materiais, atraindo financiamento com desconto em insumos ambientalmente certificados.', gameEvent:{ type:'positive', statusEffect:'PREMIO_SUST', durationMonths:96, resourceMultipliers:{ aco:0.85, brita:0.85, madeira:0.85, cimento:0.85 } } },
   { id:'ev063', triggerYear:2047, triggerMonth:12, category:'POL', title:'Eleição — Partido Brasil assume', description:'O Partido Brasil vence mantendo política de neutralidade e estabilidade, sem impactos diretos no orçamento da RENIF.', party:'PB' },
 
@@ -169,7 +169,7 @@ export const SCHEDULED_EVENTS: ScheduledEventDef[] = [
 
   // ── 2055 ──
   { id:'ev085', triggerYear:2055, triggerMonth:4, category:'POS', title:'Investimento Estrangeiro Direto', description:'Fundo soberano asiático aporta capital na RENIF como parte de estratégia de diversificação de infraestrutura global.', immediateCash:12_000_000_000 },
-  { id:'ev086', triggerYear:2055, triggerMonth:8, category:'POS', title:'Erupção Vulcânica nos Andes', description:'Cinzas vulcânicas paralisam voos no cone sul, desviando passageiros e cargas para o modal ferroviário brasileiro por 4 meses.', gameEvent:{ type:'positive', statusEffect:'ERUPCAO_ANDES', durationMonths:4, revenueMultiplier:1.10 } },
+  { id:'ev086', triggerYear:2055, triggerMonth:8, category:'POS', title:'Erupção Vulcânica nos Andes 🌋', description:'Cinzas vulcânicas fecham aeroportos e bloqueiam rodovias no cone sul. Passageiros e cargas são desviados para a malha ferroviária da RENIF, disparando a demanda por 4 meses.', gameEvent:{ type:'positive', statusEffect:'ERUPCAO_ANDES', durationMonths:4, revenueMultiplier:1.10 } },
   { id:'ev087', triggerYear:2055, triggerMonth:12, category:'POL', title:'Eleição — Partido Social assume', description:'O Partido Social retorna ao poder com agenda de reindustrialização e expansão ferroviária, restabelecendo o subsídio mensal à RENIF.', party:'PS' },
 
   // ── 2056 ──
@@ -193,7 +193,7 @@ export const SCHEDULED_EVENTS: ScheduledEventDef[] = [
   { id:'ev099', triggerYear:2059, triggerMonth:12, category:'POL', title:'Eleição — Partido Brasil assume', description:'O Partido Brasil assume com proposta de revisão de gastos e modernização da RENIF, sem alterar o nível de repasse atual.', party:'PB' },
 
   // ── 2060 ──
-  { id:'ev100', triggerYear:2060, triggerMonth:4, category:'CRI', title:'Gripe Aviária — Segunda Onda', description:'Retorno do vírus H5N1 reduz o movimento de passageiros nas ferrovias por medidas preventivas de saúde pública.', gameEvent:{ type:'natural', statusEffect:'GRIPE_AVIARIA_2', durationMonths:6, revenueMultiplier:0.95 } },
+  { id:'ev100', triggerYear:2060, triggerMonth:4, category:'CRI', title:'Gripe Aviária — Segunda Onda', description:'Retorno do vírus H5N1 reduz o movimento de passageiros nas ferrovias por medidas preventivas de saúde pública.', gameEvent:{ type:'natural', statusEffect:'GRIPE_AVIARIA_2', durationMonths:6, revenueMultiplier:0.88 } },
   { id:'ev101', triggerYear:2060, triggerMonth:8, category:'POS', title:'Descoberta de Nióbio no Cerrado', description:'Maior depósito de nióbio do mundo descoberto durante obras no cerrado goiano gera royalties generosos mensais à RENIF por um ano.', gameEvent:{ type:'positive', statusEffect:'NIOBIO', durationMonths:12, monthlyBonus:4_000_000_000 } },
   { id:'ev102', triggerYear:2060, triggerMonth:12, category:'CRI', title:'Queda de Barreira em Túnel', description:'Desmoronamento parcial de um túnel exige paralisação e reparos emergenciais dispendiosos na estrutura.', immediateCash:-9_000_000_000 },
 
@@ -223,7 +223,7 @@ export const SCHEDULED_EVENTS: ScheduledEventDef[] = [
   { id:'ev117', triggerYear:2065, triggerMonth:12, category:'NEU', title:'Neve Histórica no Sul ❄️', description:'Neve atípica em cidades do interior gaúcho atrai turismo de inverno, aumentando o movimento ferroviário nas regiões afetadas.', gameEvent:{ type:'neutral', statusEffect:'NEVE_SUL', durationMonths:1, revenueMultiplier:1.10 } },
 
   // ── 2066 ──
-  { id:'ev118', triggerYear:2066, triggerMonth:4, category:'CRI', title:'Guerra na Argentina — Êxodo no Sul 🇦🇷', description:'Conflito armado nas fronteiras gera fluxo massivo de refugiados pelo RS e SC. Infraestrutura ferroviária é requisitada para uso humanitário, reduzindo a receita comercial.', gameEvent:{ type:'crisis', statusEffect:'GUERRA_ARG', durationMonths:6, revenueMultiplier:0.75, costPerMonth:2_000_000_000, costToResolve:12_000_000_000 } },
+  { id:'ev118', triggerYear:2066, triggerMonth:4, category:'CRI', title:'Guerra na Argentina — Êxodo no Sul 🇦🇷', description:'Conflito armado nas fronteiras gera fluxo massivo de refugiados pelo RS e SC. Infraestrutura ferroviária é requisitada para uso humanitário, reduzindo a receita comercial.', gameEvent:{ type:'crisis', statusEffect:'GUERRA_ARG', durationMonths:6, revenueMultiplier:0.75, costPerMonth:2_000_000_000, costToResolve:9_000_000_000 } },
   { id:'ev119', triggerYear:2066, triggerMonth:8, category:'POS', title:'Prêmio Nobel da Paz para a RENIF 🏆', description:'O Comitê Nobel reconhece a RENIF pela integração pacífica de regiões historicamente isoladas, gerando doação simbólica e visibilidade internacional.', immediateCash:10_000_000_000 },
   { id:'ev120', triggerYear:2066, triggerMonth:12, category:'POS', title:'Descoberta de Petróleo — Margem Equatorial', description:'Novo campo petrolífero descoberto na costa norte gera royalties que o governo federal repassa mensalmente à RENIF por um ano.', gameEvent:{ type:'positive', statusEffect:'PETROLEO_EQ', durationMonths:12, monthlyBonus:5_000_000_000 } },
 
@@ -233,9 +233,9 @@ export const SCHEDULED_EVENTS: ScheduledEventDef[] = [
   { id:'ev123', triggerYear:2067, triggerMonth:12, category:'POL', title:'Eleição — Partido Social assume', description:'O Partido Social vence com promessa de grande expansão ferroviária nacional, restabelecendo o subsídio mensal de R$2B à RENIF.', party:'PS' },
 
   // ── 2068 ──
-  { id:'ev124', triggerYear:2068, triggerMonth:4, category:'NEU', title:'Fusão das Ferrovias Nacionais', description:'Consolidação das operações ferroviárias nacionais sob a marca RENIF cria eficiências de escala e aumenta a receita de toda a malha.', gameEvent:{ type:'neutral', statusEffect:'FUSAO_FERROVIAS', durationMonths:120, revenueMultiplier:1.12 } },
+  { id:'ev124', triggerYear:2068, triggerMonth:4, category:'POS', title:'Fusão das Ferrovias Nacionais', description:'Consolidação das operações ferroviárias nacionais sob a marca RENIF cria eficiências de escala e aumenta a receita de toda a malha.', gameEvent:{ type:'neutral', statusEffect:'FUSAO_FERROVIAS', durationMonths:120, revenueMultiplier:1.12 } },
   { id:'ev125', triggerYear:2068, triggerMonth:8, category:'CRI', title:'Vazamento no Rio Doce — Embargo IBAMA 🌊', description:'Acidente com rejeitos de mineração contamina o Rio Doce. IBAMA embarga fornecedores regionais de brita e cimento, elevando os preços.', gameEvent:{ type:'env_delay', statusEffect:'VAZAMENTO_DOCE', durationMonths:6, costPerMonth:2_000_000_000, resourceMultipliers:{ brita:1.60, cimento:1.60 }, costToResolve:7_000_000_000 } },
-  { id:'ev126', triggerYear:2068, triggerMonth:12, category:'POS', title:'Megaporto Marítimo Concluído', description:'O maior porto da América Latina entra em operação integrado à malha da RENIF, ampliando permanentemente as rotas de exportação e a receita.', gameEvent:{ type:'positive', statusEffect:'MEGAPORTO', durationMonths:120, revenueMultiplier:1.15 } },
+  { id:'ev126', triggerYear:2068, triggerMonth:12, category:'POS', title:'Megaporto Marítimo Concluído', description:'O maior porto da América Latina entra em operação integrado à malha da RENIF, ampliando as rotas de exportação e a receita até o encerramento da era RENIF.', gameEvent:{ type:'positive', statusEffect:'MEGAPORTO', durationMonths:96, revenueMultiplier:1.15 } },
 
   // ── 2069 ──
   { id:'ev127', triggerYear:2069, triggerMonth:4, category:'CRI', title:'Incêndio Florestal no Pantanal', description:'Incêndios destroem estoques de dormentes de madeira armazenados ao longo do corredor pantaneiro, gerando prejuízo imediato.', immediateCash:-8_000_000_000 },
@@ -259,7 +259,7 @@ export const SCHEDULED_EVENTS: ScheduledEventDef[] = [
 
   // ── 2073 ──
   { id:'ev139', triggerYear:2073, triggerMonth:4, category:'POS', title:'Copa do Mundo Feminino no Brasil ⚽', description:'O Brasil sedia o Mundial Feminino, com grande público e fluxo de visitantes que aumentam a demanda pelo transporte ferroviário.', gameEvent:{ type:'positive', statusEffect:'COPA_FEM', durationMonths:3, monthlyBonus:2_000_000_000 } },
-  { id:'ev140', triggerYear:2073, triggerMonth:8, category:'NEU', title:'Superlua — Momento de Leveza 🌕', description:'Fenômeno astronômico gera cobertura midiática inusitada sobre as linhas ferroviárias noturnas da RENIF. Sem impacto financeiro direto.', },
+  { id:'ev140', triggerYear:2073, triggerMonth:8, category:'NEU', title:'Superlua — Momento de Leveza 🌕', description:'Fenômeno astronômico gera cobertura midiática inusitada sobre as linhas ferroviárias noturnas da RENIF. O turismo ferroviário sobe brevemente com o evento.', gameEvent:{ type:'neutral', statusEffect:'SUPERLUA', durationMonths:1, revenueMultiplier:1.05 } },
   { id:'ev141', triggerYear:2073, triggerMonth:12, category:'CRI', title:'Escassez Global de Chips Eletrônicos', description:'Crise global de semicondutores afeta os sistemas de sinalização e controle ferroviário, reduzindo a eficiência operacional temporariamente.', gameEvent:{ type:'crisis', statusEffect:'ESCASSEZ_CHIPS', durationMonths:3, revenueMultiplier:0.85 } },
 
   // ── 2074 ──
